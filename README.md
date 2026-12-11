@@ -74,7 +74,9 @@ GitHub 會把「60 天沒有 repo 活動」的排程自動停用，而這個 rep
 - `gh workflow enable`：排程若已被停用就重新打開
 - 超過 50 天沒 commit 就推一個空 commit，讓 60 天計時歸零
 
-`workflow_dispatch` 可用 `keepalive_days` 覆寫門檻（填 0 能強制跑一次真實推送來驗證）。
+`workflow_dispatch` 有兩個參數：`keepalive_days` 覆寫上面的門檻（填 0 能強制跑一次
+真實推送來驗證），`days` 覆寫預抓天數（預設 7；同一天要連續手動驗證時填 1，單次
+KV 寫入從約 200 筆降到約 30 筆，免費額度是 1,000 writes/day）。
 
 > 保活推的空 commit 由 `github-actions[bot]` 直接推到 GitHub，本機不會知道。
 > 每隔約 50 天，你下次 `git push` 前可能需要先 `git pull`。

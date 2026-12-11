@@ -11,6 +11,10 @@ on:
     - cron: '0 16 * * 0,4'
   workflow_dispatch:         # 手動觸發，排程漏跑或要立即更新時用
     inputs:
+      days:
+        description: '預抓幾天（同一天要連續驗證時填 1，可省 KV 寫入額度）'
+        required: false
+        default: '7'
       keepalive_days:
         description: '幾天沒 commit 就推空 commit（填 0 可強制驗證保活）'
         required: false
@@ -44,7 +48,7 @@ jobs:
         env:
           TDX_CLIENT_ID:     ${{ secrets.TDX_CLIENT_ID }}
           TDX_CLIENT_SECRET: ${{ secrets.TDX_CLIENT_SECRET }}
-          DAYS: '7'
+          DAYS: ${{ inputs.days || '7' }}
           OUT:  ${{ runner.temp }}/kv-bulk.json
         run: node scripts/prefetch-timetable.mjs
 
