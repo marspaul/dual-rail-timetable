@@ -66,6 +66,19 @@ GitHub Actions 定期（台北週一／週五 00:00）抓整日時刻表、精�
 
 > 排程需要先在 repo 設定四個 GitHub Secrets 才會生效，見上述文件。
 
+**排程保活：**
+
+GitHub 會把「60 天沒有 repo 活動」的排程自動停用，而這個 repo 平常只有排程在跑、
+沒人 commit。Workflow 因此多了兩段保活（都帶 `if: always()`，抓取失敗時仍要執行）：
+
+- `gh workflow enable`：排程若已被停用就重新打開
+- 超過 50 天沒 commit 就推一個空 commit，讓 60 天計時歸零
+
+`workflow_dispatch` 可用 `keepalive_days` 覆寫門檻（填 0 能強制跑一次真實推送來驗證）。
+
+> 保活推的空 commit 由 `github-actions[bot]` 直接推到 GitHub，本機不會知道。
+> 每隔約 50 天，你下次 `git push` 前可能需要先 `git pull`。
+
 ---
 
 ## 部署說明
