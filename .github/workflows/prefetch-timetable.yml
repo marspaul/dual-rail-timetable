@@ -15,6 +15,10 @@ on:
 # 就算其中一次整個失敗，到下一次執行前都還有資料可用。
 # GitHub 排程常誤點（實測遲到 4 小時 17 分），重疊也吸收掉這個誤差。
 
+permissions:
+  contents: write   # 保活：必要時推空 commit
+  actions:  write   # 保活：重新啟用排程
+
 concurrency:
   group: prefetch-timetable
   cancel-in-progress: false
@@ -45,3 +49,26 @@ jobs:
           CLOUDFLARE_API_TOKEN:  ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 kv bulk put --binding TOKEN_KV --remote "${{ runner.temp }}/kv-bulk.json"
+
+      # ── 保活 ──
+      # GitHub 會把「60 天沒有 repo 活動」的排程自動停用，而這個 repo 平常
+      # 只有排程在跑、不會有人 commit，放著就會自己死掉。
+      # 兩段都加 if: always()，抓取失敗時保活仍要執行。
+      # 作法與 morning-digest 一致。
+
+      - name: 保活：重新啟用排程
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable prefetch-timetable.yml -R "$GITHUB_REPOSITORY" || true
+
+      - name: 保活：超過 50 天沒 commit 就推空 commit
+        if: always()
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $(( 50 * 86400 )) ]; then
+            git config user.name  "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "keepalive"
+            git push
+          fi

@@ -199,6 +199,42 @@ Worker 那邊是使用者在等，退避總共 3.1 秒。排程沒人等，所�
 每個 key 設 `expiration_ttl`，在服務日期過完的兩天後自然過期，
 不需要另外寫清理邏輯。
 
+#### 保活：避免排程被 GitHub 自動停用
+
+GitHub 會把「60 天沒有 repo 活動」的排程工作流程自動停用。這個 repo 平常只有
+排程在跑、不會有人 commit，放著就會自己死掉 —— 2026-12-11 檢查時距離上次推送
+（10-16）已經 56 天，再 4 天就會被停。
+
+作法與 `morning-digest` 一致，workflow 裡加兩段，都帶 `if: always()`，
+抓取失敗時保活仍要執行：
+
+```yaml
+permissions:
+  contents: write   # 推空 commit
+  actions:  write   # 重新啟用排程
+
+- name: 保活：重新啟用排程
+  if: always()
+  env:
+    GH_TOKEN: ${{ github.token }}
+  run: gh workflow enable prefetch-timetable.yml -R "$GITHUB_REPOSITORY" || true
+
+- name: 保活：超過 50 天沒 commit 就推空 commit
+  if: always()
+  run: |
+    last=$(git log -1 --format=%ct)
+    if [ $(( $(date +%s) - last )) -gt $(( 50 * 86400 )) ]; then
+      git config user.name  "github-actions[bot]"
+      git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      git commit --allow-empty -m "keepalive"
+      git push
+    fi
+```
+
+兩段互補：`workflow enable` 處理「已經被停用」的情況（重新打開），空 commit
+處理「快要被停用」的情況（製造 repo 活動把 60 天計時歸零）。50 天的門檻留了
+10 天緩衝，而排程一週跑兩次，一定會在期限內觸發到。
+
 #### 執行頻率：為什麼是週一／週五，抓 7 天
 
 原本每天 02:30 跑一次，一天寫 242 筆 KV —— 佔免費額度（1,000 writes/day）的
